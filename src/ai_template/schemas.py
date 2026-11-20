@@ -19,10 +19,15 @@ class UserLogin(BaseModel):
 
 class ChatRequest(BaseModel):
     prompt : str
+    temperature : float = 0.7
+    model : str | None = None
 
 class ChatResponse(BaseModel):
     response : str 
     model : str 
+    prompt_tokens : int = 0
+    completion_tokens : int = 0
+    cost : float = 0.0
 
 class Token(BaseModel):
     access_token : str 
@@ -33,6 +38,9 @@ class ChatHistoryResponse(BaseModel):
     prompt : str
     response : str
     model : str
+    prompt_tokens : int = 0
+    completion_tokens : int = 0
+    cost : float = 0.0
     created_at : datetime
 
     model_config = ConfigDict(from_attributes=True)

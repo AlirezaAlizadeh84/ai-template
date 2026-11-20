@@ -40,8 +40,15 @@ async def test_chat_success_with_mock(monkeypatch):
     app.dependency_overrides[get_db] = lambda: mock_db
 
     # ۳. جایگزینی Ollama با یک تابع فوری تستی
-    async def fake_ask_ollama(prompt: str) -> str:
-        return "Mocked AI response"
+    async def fake_ask_ollama(prompt: str,**kwargs) -> dict:
+        return {
+            "response" : "Mocked AI response",
+            "model" : "test_model",
+            "prompt_tokens" : 10,
+            "completion_tokens" : 5,
+            "cost" : 0.000002
+
+        }
 
     monkeypatch.setattr(
         "ai_template.routers.chat.ask_ollama", fake_ask_ollama
@@ -53,7 +60,13 @@ async def test_chat_success_with_mock(monkeypatch):
     ) as client:
         response = await client.post("/chat", json={"prompt": "Hello"})
         assert response.status_code == 200
-        assert response.json()["response"] == "Mocked AI response"
+
+        data = response.json()
+        assert data["response"] == "Mocked AI response"
+        assert data["model"] == "test_model"
+        assert data["prompt_tokens" ] == 10
+        assert data["completion_tokens" ] == 5
+        assert data["cost" ] == 0.000002
 
     # ۵. پاک کردن بدلکارها پس از پایان تست
     app.dependency_overrides.clear()

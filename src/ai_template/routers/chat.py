@@ -37,7 +37,7 @@ async def chat(request: ChatRequest, current_user: CurrentUserDep, db: DBDep):
         full_prompt = request.prompt
 
     try:
-        ai_reply = await ask_ollama(full_prompt)
+        ai_data = await ask_ollama(full_prompt, temperature = request.temperature, model = request.model)
     except httpx.HTTPError as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -45,15 +45,25 @@ async def chat(request: ChatRequest, current_user: CurrentUserDep, db: DBDep):
         )
 
     chat_message = ChatMessage(
-        user_id=current_user.id,
-        prompt=request.prompt,
-        response=ai_reply,
-        model=settings.ollama_model,
+        user_id = current_user.id,
+        prompt = request.prompt,
+        response = ai_data["response"],
+        model = ai_data["model"],
+        prompt_tokens = ai_data["prompt_tokens"],
+        completion_tokens = ai_data["completion_tokens"],
+        cost = ai_data["cost"]
     )
+
     db.add(chat_message)
     await db.commit()
 
-    return ChatResponse(response=ai_reply, model=settings.ollama_model)
+    return ChatResponse(
+        response = ai_data["response"],
+        model = ai_data["model"],
+        prompt_tokens = ai_data["prompt_tokens"],
+        completion_tokens = ai_data["completion_tokens"],
+        cost = ai_data["cost"]
+        )
 
 
 @router.get("/history", response_model=list[ChatHistoryResponse])
@@ -178,7 +188,10 @@ async def update_prompt(
         )
 
     record.prompt = update_data.prompt
-    record.response = new_reply
+    record.response = new_reply["response"]
+    record.prompt_tokens = new_reply["prompt_tokens"]
+    record.completion_tokens = new_reply["completion_tokens"]
+    record.cost = new_reply["cost"]
 
     await db.commit()
     await db.refresh(record)

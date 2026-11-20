@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import ForeignKey, String, Boolean, Text, DateTime
+from sqlalchemy import ForeignKey, String, Boolean, Text, DateTime, Integer,Float
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -27,4 +27,8 @@ class ChatMessage(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
+    prompt_tokens : Mapped[int] = mapped_column(Integer,default = 0, server_default = "0")
+    completion_tokens : Mapped[int] = mapped_column(Integer,default = 0, server_default = "0")
+    cost : Mapped[float] = mapped_column(Float,default = 0.0, server_default = "0.0")
+    
     

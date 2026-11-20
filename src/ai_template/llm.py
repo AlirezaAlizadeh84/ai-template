@@ -7,20 +7,41 @@ from ai_template.config import settings
 
 
 
-async def ask_ollama(prompt: str) -> str:
+async def ask_ollama(
+    prompt: str,
+    system: str = "You are a helpful AI assistant.",
+    temperature: float = 0.7,
+    model: str | None = None,
+) -> dict:
+    selected_model = model or settings.ollama_model
     async with httpx.AsyncClient(timeout=60.0) as client:
         response = await client.post(
             f"{settings.ollama_base_url}/api/generate",
             json={
-                "model": settings.ollama_model,
+                "model": selected_model,
                 "prompt": prompt,
+                "system": system,
+                "options": {"temperature": temperature},
                 "stream": False,
             },
         )
         response.raise_for_status()
 
     data = response.json()
-    return data["response"]
+    prompt_tokens = data.get("prompt_eval_count", 0)
+    completion_tokens = data.get("eval_count", 0)
+    cost = (prompt_tokens * 0.10 / 1_000_000) + (
+        completion_tokens * 0.20 / 1_000_000
+    )
+
+    return {
+        "response": data["response"],
+        "model": selected_model,
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "cost": round(cost, 8),
+    }
+    
 
 
 
