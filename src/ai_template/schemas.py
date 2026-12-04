@@ -1,5 +1,7 @@
 from pydantic import BaseModel, EmailStr, ConfigDict
 from datetime import datetime
+from typing import Literal
+
 
 
 class UserCreate(BaseModel):
@@ -48,8 +50,12 @@ class ChatHistoryResponse(BaseModel):
 
 class ChatUpdate(BaseModel):
     prompt : str
-        
-    
-        
 
-    
+class ExtractRequest(BaseModel):
+    text : str
+
+class ExtractResponse(BaseModel):
+    category : Literal["general","account","technical","billing"]
+    sentiment : Literal["negative","neutral","positive"]
+    urgency : Literal["low","medium","high"]
+    summary : str

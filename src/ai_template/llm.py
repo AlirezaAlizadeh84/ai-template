@@ -1,29 +1,36 @@
 import json
 from collections.abc import AsyncGenerator
 import httpx
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+
 from ai_template.config import settings
 
 
 
 
-
+@retry(stop = stop_after_attempt(3),wait = wait_exponential(multiplier=1,min=1,max=10),
+       retry = retry_if_exception_type(httpx.HTTPError),reraise = True)
 async def ask_ollama(
     prompt: str,
     system: str = "You are a helpful AI assistant.",
     temperature: float = 0.7,
     model: str | None = None,
+    response_format : dict | None = None
 ) -> dict:
     selected_model = model or settings.ollama_model
+    payload={
+                    "model": selected_model,
+                    "prompt": prompt,
+                    "system": system,
+                    "options": {"temperature": temperature},
+                    "stream": False,
+                }
+    if response_format is not None :
+        payload["format"] = response_format
     async with httpx.AsyncClient(timeout=60.0) as client:
         response = await client.post(
             f"{settings.ollama_base_url}/api/generate",
-            json={
-                "model": selected_model,
-                "prompt": prompt,
-                "system": system,
-                "options": {"temperature": temperature},
-                "stream": False,
-            },
+            json = payload
         )
         response.raise_for_status()
 

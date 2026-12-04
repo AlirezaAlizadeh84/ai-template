@@ -4,13 +4,18 @@ from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 import httpx
 from sqlalchemy import delete, select
+from pydantic import ValidationError
 
 from ai_template.config import settings
 from ai_template.database import AsyncSessionLocal
 from ai_template.dependencies import CurrentUserDep, DBDep
 from ai_template.llm import ask_ollama, stream_ollama
 from ai_template.models import ChatMessage
-from ai_template.schemas import ChatHistoryResponse, ChatRequest, ChatResponse, ChatUpdate
+from ai_template.schemas import ChatHistoryResponse, ChatRequest, ChatResponse, ChatUpdate, ExtractRequest, ExtractResponse
+
+
+
+
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
@@ -197,3 +202,34 @@ async def update_prompt(
     await db.refresh(record)
 
     return record
+
+# model_json_schema(): کلاس پایتونی را به فرمتی تبدیل می‌کند که Ollama بفهمد.
+# model_validate_json(): رشته‌ی JSON برگشتی را چک می‌کند و به آبجکت قابل‌استفاده در کد تبدیل می‌کند.
+@router.post("/extract", response_model=ExtractResponse)
+async def extract_ticket_info(
+    request: ExtractRequest,
+    current_user: CurrentUserDep,
+):
+    system_prompt = (
+        "You are a customer support ticket analyzer. "
+        "Analyze the ticket and accurately extract the category, sentiment, "
+        "urgency, and a concise one-sentence summary strictly matching the JSON schema."
+    )
+    try:
+        ai_data = await ask_ollama(
+            prompt=request.text,
+            system=system_prompt,
+            temperature=0.0,
+            response_format=ExtractResponse.model_json_schema(),
+        )
+        return ExtractResponse.model_validate_json(ai_data["response"])
+    except httpx.HTTPError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"AI service is currently unavailable: {str(e)}",
+        )
+    except ValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Model returned invalid structured output: {str(e)}",
+        )
